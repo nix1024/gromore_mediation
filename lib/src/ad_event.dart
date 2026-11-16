@@ -1,6 +1,8 @@
 part of '../gromore_mediation.dart';
 
 abstract final class AdEventAction {
+  // Android splash SDK load callback, before render or presentation readiness.
+  static const onSplashSdkLoaded = 'onSplashSdkLoaded';
   static const onAdLoaded = 'onAdLoaded';
   static const onAdExposure = 'onAdExposure';
   static const onAdClicked = 'onAdClicked';
@@ -23,6 +25,7 @@ class AdEvent {
       return AdErrorEvent(
         posId: posId,
         errCode: (map['errCode'] as num).toInt(),
+        failureSource: map['failureSource'] as String?,
         errMsg: map['errMsg'] as String?,
       );
     }
@@ -31,8 +34,13 @@ class AdEvent {
 }
 
 class AdErrorEvent extends AdEvent {
-  const AdErrorEvent({required super.posId, required this.errCode, this.errMsg})
+  const AdErrorEvent(
+      {required super.posId,
+      required this.errCode,
+      this.errMsg,
+      this.failureSource})
       : super(action: AdEventAction.onAdError);
   final int errCode;
   final String? errMsg;
+  final String? failureSource;
 }

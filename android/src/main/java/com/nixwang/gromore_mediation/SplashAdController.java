@@ -39,6 +39,7 @@ final class SplashAdController {
         CSJSplashAd ad;
         Runnable timeout;
         boolean exposed;
+        boolean sdkLoaded;
         boolean rendered;
         Application.ActivityLifecycleCallbacks lifecycle;
         Request(String id, int millis) {
@@ -61,17 +62,17 @@ final class SplashAdController {
         Request request = new Request(id, millis);
         current = request;
         owners.put(request.token, this);
-        request.timeout = () -> fail(request, -1, "Splash exposure timed out");
+        request.timeout = () -> fail(request, -1, "deadline_exceeded", "Splash exposure timed out");
         handler.postDelayed(request.timeout, millis);
         // Cancel if the host leaves the foreground while the ad is still loading.
         request.lifecycle = new Application.ActivityLifecycleCallbacks() {
             @Override public void onActivityPaused(Activity activity) {
                 if (activity == host && !request.rendered) {
-                    fail(request, -1, "Host paused before splash was ready");
+                    fail(request, -1, "host_paused", "Host paused before splash was ready");
                 }
             }
             @Override public void onActivityDestroyed(Activity activity) {
-                if (activity == host) fail(request, -1, "Host destroyed");
+                if (activity == host) fail(request, -1, "host_destroyed", "Host destroyed");
             }
             @Override public void onActivityCreated(Activity activity, Bundle state) {}
             @Override public void onActivityStarted(Activity activity) {}
@@ -89,19 +90,19 @@ final class SplashAdController {
         request.page = page;
         request.container = container;
         if (SystemClock.uptimeMillis() >= request.deadline) {
-            fail(request, -1, "Splash exposure timed out"); return;
+            fail(request, -1, "deadline_exceeded", "Splash exposure timed out"); return;
         }
         // The ad is already rendered; attaching the page must not start a second load.
         try {
             request.ad.showSplashView(container);
-        } catch (RuntimeException error) { fail(request, -1, error.toString()); }
+        } catch (RuntimeException error) { fail(request, -1, "native_exception", error.toString()); }
     }
     private void load(Request request) {
         if (current != request) return;
         int millis = (int) (request.deadline - SystemClock.uptimeMillis());
-        if (millis <= 0) { fail(request, -1, "Splash exposure timed out"); return; }
+        if (millis <= 0) { fail(request, -1, "deadline_exceeded", "Splash exposure timed out"); return; }
         if (host.isFinishing() || host.isDestroyed()) {
-            fail(request, -1, "Activity unavailable"); return;
+            fail(request, -1, "activity_unavailable", "Activity unavailable"); return;
         }
         // Request the fullscreen area before the ad Activity exists. Display size
         // excludes system navigation and includes the status bar hidden by that page.
@@ -118,24 +119,31 @@ final class SplashAdController {
                     new TTAdNative.CSJSplashAdListener() {
                 @Override public void onSplashLoadSuccess(CSJSplashAd ad) {
                     host.runOnUiThread(() -> {
-                        if (current == request && !request.rendered) { request.ad = ad; }
-                        else if (ad != request.ad) { destroy(ad); }
+                        if (current != request || (request.rendered && ad != request.ad)) {
+                            if (ad != request.ad) destroy(ad);
+                            return;
+                        }
+                        request.ad = ad;
+                        if (ad != null && !request.sdkLoaded && SystemClock.uptimeMillis() < request.deadline) {
+                            request.sdkLoaded = true;
+                            emit(request, "onSplashSdkLoaded");
+                        }
                     });
                 }
                 @Override public void onSplashLoadFail(CSJAdError error) {
-                    host.runOnUiThread(() -> fail(request, error.getCode(), error.getMsg()));
+                    host.runOnUiThread(() -> fail(request, error.getCode(), "sdk_load", error.getMsg()));
                 }
                 @Override public void onSplashRenderFail(CSJSplashAd ad, CSJAdError error) {
                     host.runOnUiThread(() -> {
                         if (ad != request.ad) destroy(ad);
-                        fail(request, error.getCode(), error.getMsg());
+                        fail(request, error.getCode(), "sdk_render", error.getMsg());
                     });
                 }
                 @Override public void onSplashRenderSuccess(CSJSplashAd ad) {
                     host.runOnUiThread(() -> render(request, ad));
                 }
             }, millis);
-        } catch (RuntimeException error) { fail(request, -1, error.toString()); }
+        } catch (RuntimeException error) { fail(request, -1, "native_exception", error.toString()); }
     }
     private void render(Request request, CSJSplashAd ad) {
         if (current != request) {
@@ -148,10 +156,11 @@ final class SplashAdController {
         }
         request.ad = ad;
         if (SystemClock.uptimeMillis() >= request.deadline) {
-            fail(request, -1, "Splash exposure timed out"); return;
+            fail(request, -1, "deadline_exceeded", "Splash exposure timed out"); return;
         }
-        if (ad == null || host.isFinishing() || host.isDestroyed()) {
-            fail(request, -1, "Activity unavailable"); return;
+        if (ad == null) { fail(request, -1, "missing_ad", "Activity unavailable"); return; }
+        if (host.isFinishing() || host.isDestroyed()) {
+            fail(request, -1, "activity_unavailable", "Activity unavailable"); return;
         }
         request.rendered = true;
         try {
@@ -182,20 +191,21 @@ final class SplashAdController {
                     .putExtra(REQUEST_ID, request.token),
                     ActivityOptions.makeCustomAnimation(host,
                             android.R.anim.fade_in, android.R.anim.fade_out).toBundle());
-        } catch (RuntimeException error) { fail(request, -1, error.toString()); }
+        } catch (RuntimeException error) { fail(request, -1, "native_exception", error.toString()); }
     }
     void detached(int token) {
         if (current != null && current.token == token) {
-            fail(current, -1, "Splash Activity destroyed");
+            fail(current, -1, "page_destroyed", "Splash Activity destroyed");
         }
     }
     private void emit(Request request, String action) {
         events.accept(InterstitialAdController.event(request.id, action));
     }
-    private void fail(Request request, int code, String message) {
+    private void fail(Request request, int code, String source, String message) {
         if (current != request) return;
         Map<String, Object> event = InterstitialAdController.event(request.id, "onAdError");
         event.put("errCode", code);
+        event.put("failureSource", source);
         event.put("errMsg", message == null ? "" : message);
         events.accept(event);
         release(request);
@@ -228,6 +238,6 @@ final class SplashAdController {
         if (ad != null && ad.getMediationManager() != null) ad.getMediationManager().destroy();
     }
     void dispose() {
-        if (current != null) fail(current, -1, "Activity detached or splash disposed");
+        if (current != null) fail(current, -1, "disposed", "Activity detached or splash disposed");
     }
 }

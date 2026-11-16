@@ -1,6 +1,6 @@
 name: gromore_mediation
 description: Android and HarmonyOS GroMore mediation for Flutter with explicit interstitial caching and lifecycle events.
-version: 0.1.0
+version: 0.2.0
 publish_to: none
 repository: https://github.com/nix1024/gromore_mediation
 environment:

@@ -78,10 +78,13 @@ public class SplashAdControllerTest {
         assertNull(Shadow.<ShadowActivity>extract(activity).getNextStartedActivity());
         CSJSplashAd ad = ad();
         listener.onSplashLoadSuccess(ad);
+        listener.onSplashLoadSuccess(ad);
+        assertEquals(1, events.size());
+        assertEquals("onSplashSdkLoaded", ((Map<?, ?>) events.get(0)).get("action"));
         assertNull(Shadow.<ShadowActivity>extract(activity).getNextStartedActivity());
         listener.onSplashRenderSuccess(ad);
         verify(ad, never()).showSplashView(any());
-        assertEquals("onAdLoaded", ((Map<?, ?>) events.get(0)).get("action"));
+        assertEquals("onAdLoaded", ((Map<?, ?>) events.get(1)).get("action"));
         openPage();
         verify(ad).showSplashView(any());
         verify(loader, times(1)).loadSplashAd(any(), any(TTAdNative.CSJSplashAdListener.class), anyInt());
@@ -89,10 +92,21 @@ public class SplashAdControllerTest {
         assertNull(Shadow.<ShadowActivity>extract(activity).getNextStartedActivity());
         verify(ad, times(1)).showSplashView(any());
     }
+    @Test public void renderAloneDoesNotClaimSdkLoadButActualLateLoadCountsOnce() {
+        CSJSplashAd ad = ad();
+        listener.onSplashRenderSuccess(ad);
+        assertEquals(1, events.size());
+        assertEquals("onAdLoaded", ((Map<?, ?>) events.get(0)).get("action"));
+        listener.onSplashLoadSuccess(ad);
+        listener.onSplashLoadSuccess(ad);
+        assertEquals(2, events.size());
+        assertEquals("onSplashSdkLoaded", ((Map<?, ?>) events.get(1)).get("action"));
+    }
     @Test public void timeoutBeforePageAttachesDoesNotShowAd() {
         CSJSplashAd ad = ad();
         listener.onSplashRenderSuccess(ad);
         Shadow.<ShadowLooper>extract(Looper.getMainLooper()).idleFor(Duration.ofMillis(126));
+        assertEquals("deadline_exceeded", ((Map<?, ?>) events.get(events.size() - 1)).get("failureSource"));
         openPage();
         assertTrue(page.isFinishing());
         verify(ad, never()).showSplashView(any());
@@ -100,6 +114,7 @@ public class SplashAdControllerTest {
     }
     @Test public void hostPauseWhileLoadingPreventsLateLaunch() {
         hostController.pause();
+        assertEquals("host_paused", ((Map<?, ?>) events.get(0)).get("failureSource"));
         CSJSplashAd ad = ad();
         listener.onSplashRenderSuccess(ad);
         assertFalse(controller.isActive());

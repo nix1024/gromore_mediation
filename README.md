@@ -73,6 +73,8 @@ await GromoreMediation.dispose();
 
 事件包含 `onAdLoaded`、`onAdExposure`、`onAdClicked`、`onAdClosed`、`onAdComplete`、`onAdSkip`、`onAdError`。视频播放完成/跳过不等于全屏页面已经关闭。
 
+Android 开屏额外提供 `onSplashSdkLoaded`：当前请求在预算内收到 SDK 加载成功，尚不代表可以展示。原有 `onAdLoaded` 仍在渲染就绪时发送。开屏错误新增可选 `failureSource` 供宿主区分 SDK 加载、渲染与本地失败，保留原始错误码。
+
 开屏采用独立原生 Activity，避免 Flutter 延迟首帧阻塞广告绘制；失败、超时或 Activity 分离时关闭；曝光后由 SDK 关闭回调结束展示，不强行截断广告。Activity 重建会释放缓存，需要重新加载。插屏迟到回调通过每次请求的身份隔离，不会完成重试请求。
 
 插屏 SDK 的加载和缓存回调可能返回不同的 Java 包装对象，但共享同一原生广告。请求被接受后不销毁其余回调包装对象；由缓存/展示持有者在过期、关闭或销毁时统一释放。
