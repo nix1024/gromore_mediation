@@ -6,7 +6,7 @@
 -keep class com.bytedance.mtesttools.api.TTMediationTestTool { public *; }
 -keep interface com.bytedance.mtesttools.api.TTMediationTestTool$ImageCallBack { *; }
 
-# Mediation SDK 7.8.1.4 optionally captures ad material through this plugin.
+# Mediation SDK 7.9.2.3 optionally captures ad material through this plugin.
 # Its buildCopyRequest call catches NoClassDefFoundError when it is absent.
 -dontwarn com.bytedance.msdk.report.plugin.AdnMaterialWindowCopyUtils
 -dontwarn com.bytedance.msdk.report.plugin.AdnMaterialWindowCopyUtils$CopyRequest

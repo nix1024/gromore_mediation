@@ -6,7 +6,7 @@
 
 - Android 7.0 / API 24 及以上，Java 8+；插件 compileSdk 36。
 - Flutter >= 3.22，Dart >= 3.4。
-- 穿山甲融合 SDK `com.pangle.cn:mediation-sdk:7.8.1.4`。
+- 穿山甲融合 SDK `com.pangle.cn:mediation-sdk:7.9.2.3`。
 - 单进程 Flutter Activity 接入；不提供 iOS、后台引擎或多进程初始化支持。
 - 广点通、快手等 ADN 的 SDK、adapter、Provider 和对应资源由宿主按需配置。
 
@@ -79,7 +79,7 @@ Android 开屏额外提供 `onSplashSdkLoaded`：当前请求在预算内收到 
 
 插屏 SDK 的加载和缓存回调可能返回不同的 Java 包装对象，但共享同一原生广告。请求被接受后不销毁其余回调包装对象；由缓存/展示持有者在过期、关闭或销毁时统一释放。
 
-`consumer-rules.pro` 精确忽略 7.8.1.4 可选素材截图插件的 `AdnMaterialWindowCopyUtils` 与 `CopyRequest` 缺类警告；该 SDK 在创建截图请求时捕获 `NoClassDefFoundError`。升级 SDK 时需重新核对这一可选依赖。
+`consumer-rules.pro` 精确忽略 7.9.2.3 可选素材截图插件的 `AdnMaterialWindowCopyUtils` 与 `CopyRequest` 缺类警告；该 SDK 在创建截图请求时捕获 `NoClassDefFoundError`。升级 SDK 时需重新核对这一可选依赖。
 
 ## 隐私配置
 
